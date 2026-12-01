@@ -84,6 +84,9 @@ pub fn mostra(ui: &mut Ui, app: &mut Applicazione, t: &Tavolozza) {
         })
         .collect();
 
+    // Telefono: la linea su cui poggiano le schede, prima di disegnarle.
+    linea_di_base(ui, t);
+
     if schede.is_empty() {
         let vuoto = if ricerca.trim().is_empty() { "nessuna_nota" } else { "nessun_risultato" };
         ui.horizontal(|ui| {
@@ -587,13 +590,9 @@ fn disegna_scheda(ui: &mut Ui, t: &Tavolozza, r: Rect, scheda: &Scheda, attiva: 
     // nota non ha riquadro (sfondo), sul computer e' nel riquadro (pannello).
     let telefono = crate::interfaccia::schermo::telefono(ui.ctx());
     let fondo_nota = if telefono { t.sfondo } else { t.pannello };
-    // Sul computer la linea sotto le schede e' il bordo del riquadro della
-    // nota (vedi `principale::area_di_lavoro`); sul telefono la si disegna qui.
-    let linea_sotto = telefono;
+    // La linea sotto le schede la disegna `linea_di_base` (telefono) o e' il
+    // bordo del riquadro della nota (computer, `principale::area_di_lavoro`).
     let pittore = ui.painter();
-    let base = r.bottom() - 0.5;
-    let mezzo = SPAZIO_SCHEDE / 2.0;
-    let linea = t.tratto();
     let colore_bordo = if scheda.conflitto { t.pericolo } else { t.bordo };
     if attiva {
         // Dove si apre nel riquadro della nota (vedi `principale::area_di_lavoro`).
@@ -603,27 +602,22 @@ fn disegna_scheda(ui: &mut Ui, t: &Tavolozza, r: Rect, scheda: &Scheda, attiva: 
         let angoli = CornerRadius { nw: RAGGIO, ne: RAGGIO, sw: 0, se: 0 };
         let tratto = egui::Stroke::new(if scheda.conflitto { TRATTO_ATTIVO } else { 1.0 }, colore_bordo);
         pittore.rect(r, angoli, fondo_nota, tratto, StrokeKind::Inside);
-        // Senza la base: li' la linguetta si apre nella nota.
+        // Senza la base: li' la linguetta si apre nella nota (copre la linea
+        // di base, disegnata prima).
         let varco = Rect::from_min_max(pos2(r.left() + tratto.width, r.bottom() - 1.5), pos2(r.right() - tratto.width, r.bottom() + 0.5));
         pittore.rect_filled(varco, 0.0, fondo_nota);
-        // La base continua solo fuori dalla scheda aperta.
-        if linea_sotto {
-            pittore.line_segment([pos2(r.left() - mezzo, base), pos2(r.left(), base)], linea);
-            pittore.line_segment([pos2(r.right(), base), pos2(r.right() + mezzo, base)], linea);
-        }
     } else {
         if sopra {
             // Il fondo al passaggio del mouse e' grande come la linguetta aperta
             // (selezionandola non cambia dimensione) e scende fino alla linea;
-            // dalle schede vicine lo separa la distanza tra le schede.
+            // dalle schede vicine lo separa la distanza tra le schede. Sul
+            // telefono si ferma appena sopra la linea di base, che resta visibile.
             let angoli = CornerRadius { nw: RAGGIO, ne: RAGGIO, sw: 0, se: 0 };
-            pittore.rect_filled(r, angoli, t.superficie_attiva);
+            let fondo = if telefono { r.with_max_y(r.bottom() - 1.0) } else { r };
+            pittore.rect_filled(fondo, angoli, t.superficie_attiva);
         }
         if scheda.conflitto {
             pittore.rect_stroke(r.shrink(1.0), CornerRadius::same(RAGGIO), egui::Stroke::new(TRATTO_ATTIVO, t.pericolo), StrokeKind::Inside);
-        }
-        if linea_sotto {
-            pittore.line_segment([pos2(r.left() - mezzo, base), pos2(r.right() + mezzo, base)], linea);
         }
     }
     // Il colore della nota e' una striscia sottile in cima alla linguetta.
@@ -1189,20 +1183,32 @@ fn altre_schede(ui: &Ui, t: &Tavolozza, fascia: Rect, prima: bool, dopo: bool) {
     }
 }
 
+/// Telefono: la linea sottile su cui poggiano le schede, come la base di un
+/// raccoglitore. Una sola, per tutta la larghezza della riga: uguale con
+/// poche o tante schede, ferme o mentre scorrono (prima ogni scheda ne
+/// disegnava un pezzo, e con poche schede a sinistra della prima restava un
+/// pezzetto isolato). Va disegnata prima delle schede: la scheda aperta la
+/// copre dove si apre nella nota. Sul computer la linea e' il bordo del
+/// riquadro della nota.
+fn linea_di_base(ui: &Ui, t: &Tavolozza) {
+    if !schermo::telefono(ui.ctx()) {
+        return;
+    }
+    let riga = ui.max_rect();
+    let base = ui.cursor().top() + ALTEZZA - 0.5;
+    ui.painter().line_segment([pos2(riga.left(), base), pos2(riga.right(), base)], t.tratto());
+}
+
 /// Il pulsante "+" alla fine delle schede: una nota nuova, come Ctrl+N.
 /// Il "+" dopo l'ultima scheda, come una linguetta piccola: niente
 /// riquadro, solo il "+" nel colore principale; al passaggio del mouse lo
-/// stesso fondo delle schede. Sul telefono ha sotto la stessa linea delle schede.
+/// stesso fondo delle schede. Sul telefono poggia sulla linea di base.
 fn pulsante_piu(ui: &mut Ui, t: &Tavolozza, aiuto: &str) -> bool {
     let (r, risposta) = ui.allocate_exact_size(vec2(LARGHEZZA_PIU, ALTEZZA), Sense::click());
     if risposta.hovered() || risposta.is_pointer_button_down_on() {
         let angoli = CornerRadius { nw: RAGGIO, ne: RAGGIO, sw: 0, se: 0 };
-        ui.painter().rect_filled(r, angoli, t.superficie_attiva);
-    }
-    if schermo::telefono(ui.ctx()) {
-        let base = r.bottom() - 0.5;
-        let mezzo = SPAZIO_SCHEDE / 2.0;
-        ui.painter().line_segment([pos2(r.left() - mezzo, base), pos2(r.right(), base)], t.tratto());
+        let fondo = if schermo::telefono(ui.ctx()) { r.with_max_y(r.bottom() - 1.0) } else { r };
+        ui.painter().rect_filled(fondo, angoli, t.superficie_attiva);
     }
     let lato = misura(12.0, 16.0);
     disegna_icona(ui.painter(), Rect::from_center_size(r.center(), egui::Vec2::splat(lato)), Icona::Piu, t.accento);
