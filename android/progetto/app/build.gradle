@@ -18,9 +18,11 @@ def codiceVersione = versione[1].toInteger() * 10000 + versione[2].toInteger() *
 //   %USERPROFILE%\.schedario\firma.properties (oppure il percorso nella
 //   variabile d'ambiente SCHEDARIO_FIRMA), con le righe
 //     storeFile=C:/percorso/chiave.jks
-//     storePassword=...
 //     keyAlias=...
-//     keyPassword=...
+//   La password NON sta nel file: la chiede android\compila.ps1 -Pubblicazione
+//   a ogni compilazione e arriva qui nella variabile d'ambiente
+//   SCHEDARIO_FIRMA_PASSWORD, solo per quella compilazione. (Se il file ha
+//   comunque storePassword/keyPassword, valgono quelle.)
 //   Senza quel file il pacchetto per il Play Store esce non firmato (utile
 //   solo per controllare che si compili: il Play Store lo rifiuta).
 def idPubblicazione = (findProperty('schedarioId') ?: '').toString().trim()
@@ -29,6 +31,7 @@ def firma = new Properties()
 if (fileFirma.exists()) {
     fileFirma.withInputStream { firma.load(it) }
 }
+def passwordFirma = System.getenv('SCHEDARIO_FIRMA_PASSWORD')
 
 android {
     // Pacchetto delle classi Java: resta fisso anche se cambia il nome dell'app.
@@ -54,9 +57,10 @@ android {
         pubblicazione {
             if (fileFirma.exists()) {
                 storeFile file(firma.getProperty('storeFile'))
-                storePassword firma.getProperty('storePassword')
+                storePassword firma.getProperty('storePassword') ?: passwordFirma
                 keyAlias firma.getProperty('keyAlias')
-                keyPassword firma.getProperty('keyPassword')
+                // Di solito la stessa password protegge file e chiave.
+                keyPassword firma.getProperty('keyPassword') ?: firma.getProperty('storePassword') ?: passwordFirma
             }
         }
     }
@@ -98,6 +102,9 @@ gradle.taskGraph.whenReady { grafo ->
     }
     if (pubblicazione && !fileFirma.exists()) {
         logger.warn("ATTENZIONE: ${fileFirma} non esiste, la versione da pubblicare esce NON firmata.")
+    }
+    if (pubblicazione && fileFirma.exists() && !firma.getProperty('storePassword') && !passwordFirma) {
+        throw new GradleException("Manca la password della chiave: compilare con android\\compila.ps1 -Pubblicazione, che la chiede.")
     }
 }
 

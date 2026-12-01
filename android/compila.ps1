@@ -14,8 +14,11 @@
 param([switch]$Pubblicazione)
 $ErrorActionPreference = 'Continue'
 
-$env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\jdk-21"
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+# AppData\Local chiesta a Windows: in qualche terminale (per esempio quello
+# dell'app di Claude) la variabile LOCALAPPDATA non c'e'.
+$locale = [Environment]::GetFolderPath('LocalApplicationData')
+$env:JAVA_HOME = "$locale\Programs\jdk-21"
+$env:ANDROID_HOME = "$locale\Android\Sdk"
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 $ndk = "$env:ANDROID_HOME\ndk\28.2.13676358"
 $env:ANDROID_NDK_ROOT = $ndk
@@ -25,9 +28,14 @@ $env:CC_aarch64_linux_android = "$bin\aarch64-linux-android26-clang.cmd"
 $env:CXX_aarch64_linux_android = "$bin\aarch64-linux-android26-clang++.cmd"
 $env:AR_aarch64_linux_android = "$bin\llvm-ar.exe"
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:JAVA_HOME\bin;$env:PATH"
-$gradle = "$env:LOCALAPPDATA\Programs\gradle-8.14.3\bin\gradle.bat"
+$gradle = "$locale\Programs\gradle-8.14.3\bin\gradle.bat"
 
 $radice = Split-Path $PSScriptRoot -Parent
+# Percorso dell'SDK anche nel file che Gradle legge per primo: non dipende
+# dalle variabili d'ambiente che arrivano (o no) al processo di Gradle.
+# local.properties non va nel repository (.gitignore).
+[IO.File]::WriteAllText("$PSScriptRoot\progetto\local.properties",
+    "sdk.dir=" + ($env:ANDROID_HOME -replace '\\', '\\' -replace ':', '\:') + "`n", (New-Object System.Text.UTF8Encoding($false)))
 Push-Location $radice
 try {
     cargo build --release --target aarch64-linux-android -p schedario-android
@@ -39,9 +47,29 @@ try {
 
     $uscite = "$PSScriptRoot\progetto\app\build\outputs"
     if ($Pubblicazione) {
-        & $gradle -p "$PSScriptRoot\progetto" bundleRelease assembleRelease --console=plain
+        # La password della chiave non e' salvata da nessuna parte: si chiede
+        # qui e passa a Gradle solo per questa compilazione (vedi build.gradle).
+        $fileFirma = if ($env:SCHEDARIO_FIRMA) { $env:SCHEDARIO_FIRMA } else { "$env:USERPROFILE\.schedario\firma.properties" }
+        if ((Test-Path $fileFirma) -and -not $env:SCHEDARIO_FIRMA_PASSWORD) {
+            $segreta = Read-Host -AsSecureString "Password della chiave di firma"
+            $env:SCHEDARIO_FIRMA_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($segreta))
+            $passwordChiesta = $true
+        }
+        try {
+            & $gradle -p "$PSScriptRoot\progetto" bundleRelease assembleRelease --console=plain
+        } finally {
+            if ($passwordChiesta) { Remove-Item Env:\SCHEDARIO_FIRMA_PASSWORD -ErrorAction SilentlyContinue }
+        }
         if ($LASTEXITCODE -ne 0) { throw "Gradle non riuscito" }
-        $risultati = "$uscite\bundle\release\app-release.aab", "$uscite\apk\release\app-release*.apk"
+        $risultati = @("$uscite\bundle\release\app-release.aab", "$uscite\apk\release\app-release*.apk")
+        # L'APK firmato, con il nome da allegare alla Release di GitHub.
+        $firmato = "$uscite\apk\release\app-release.apk"
+        if (Test-Path $firmato) {
+            $versione = (Select-String -Path "$radice\Cargo.toml" -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+            New-Item -ItemType Directory -Force "$radice\dist" | Out-Null
+            Copy-Item $firmato "$radice\dist\Schedario-v$versione.apk" -Force
+            $risultati += "$radice\dist\Schedario-v$versione.apk"
+        }
     } else {
         & $gradle -p "$PSScriptRoot\progetto" assembleDebug --console=plain
         if ($LASTEXITCODE -ne 0) { throw "Gradle non riuscito" }

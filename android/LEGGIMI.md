@@ -81,25 +81,38 @@ con nome "Schedario (sviluppo)" e identificativo `it.schedario.sviluppo`.
 ### Versione da pubblicare
 
 ```powershell
-.\compila.ps1 -Pubblicazione
+powershell -NoProfile -ExecutionPolicy Bypass -File .\android\compila.ps1 -Pubblicazione
 ```
 
-Crea `progetto\app\build\outputs\bundle\release\app-release.aab` (il pacchetto
-per il Play Store) e `progetto\app\build\outputs\apk\release\app-release.apk`
-(da distribuire altrove, per esempio su GitHub), con nome "Schedario". Prima
-servono due cose:
+(`-ExecutionPolicy Bypass` vale solo per questo comando: in un terminale normale
+Windows non esegue gli script `.ps1` senza.) Lo script chiede la **password della
+chiave**, che non è salvata da nessuna parte, e crea
+`progetto\app\build\outputs\bundle\release\app-release.aab` (il pacchetto per il
+Play Store), `progetto\app\build\outputs\apk\release\app-release.apk` e la sua
+copia `dist\Schedario-v<versione>.apk` da allegare alla Release di GitHub, con
+nome "Schedario". Scrive anche `progetto\local.properties` con il percorso
+dell'SDK (fuori dal repository): così Gradle lo trova anche se il suo processo
+in sottofondo è partito da un terminale senza `ANDROID_HOME`. Se Gradle dice
+comunque "SDK location not found", fermare i suoi processi con `gradle --stop`
+e riprovare. Servono due cose:
 
 1. **Identificativo definitivo**: `schedarioId` in `progetto\gradle.properties`,
    impostato a `io.github.allosso.schedario` (account GitHub Allosso). Una
    volta pubblicato non si può più cambiare. Senza, la compilazione si ferma
    con un messaggio.
-2. **Chiave di firma**: il file `%USERPROFILE%\.schedario\firma.properties`
-   (oppure il percorso nella variabile d'ambiente `SCHEDARIO_FIRMA`), fuori dal
-   progetto e mai su GitHub, con `storeFile`, `storePassword`, `keyAlias`,
-   `keyPassword`. Senza, i pacchetti escono non firmati, utili solo per
-   controllare che si compilino (il Play Store li rifiuta). Della chiave va
-   tenuta una copia di sicurezza: senza la stessa chiave gli aggiornamenti non
-   si installano sopra la versione precedente.
+2. **Chiave di firma**, creata il 01/12/2026: `%USERPROFILE%\.schedario\schedario-rilascio.jks`
+   (RSA 4096, certificato `CN=Allosso`, valida 10 000 giorni, nome `schedario`),
+   creata con
+   `keytool -genkeypair -keystore …\schedario-rilascio.jks -alias schedario -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Allosso"`.
+   Il file `%USERPROFILE%\.schedario\firma.properties` (oppure il percorso nella
+   variabile d'ambiente `SCHEDARIO_FIRMA`), fuori dal progetto e mai su GitHub,
+   dice solo `storeFile` e `keyAlias`; la password la chiede `compila.ps1`.
+   Senza il file i pacchetti escono non firmati, utili solo per controllare
+   che si compilino. **Della chiave e della password va tenuta una copia di
+   sicurezza, in posti diversi**: senza la stessa chiave gli aggiornamenti non si
+   installano sopra la versione precedente. Impronta del certificato (SHA-256):
+   `a0709153652d7093d159bb2f9171a7b73f503ac0086f35b69ca53593d3e236f0`, per
+   riconoscere gli APK firmati da questa chiave (`apksigner verify --print-certs`).
 
 Altro già pronto per il Play Store:
 
