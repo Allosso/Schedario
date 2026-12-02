@@ -52,7 +52,7 @@ account, la chiave di firma e le scelte che spettano all'autore (segnate con ☐
    `notes`, `rust`, `egui`, `android`, `local-first`).
 6. ☑ Versioni pubblicate: 1.0.0 (25/11/2026) e 1.0.1 (02/12/2026).
 7. ☑ Chiave di firma Android creata il 01/12/2026 (vedi `android/LEGGIMI.md`).
-   ☐ Copia di sicurezza della chiave e della password, in posti diversi.
+   ☑ Copia di sicurezza della chiave e della password fatta (02/12/2026).
 
 ### Pubblicare una nuova versione
 
