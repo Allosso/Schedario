@@ -45,33 +45,36 @@ account, la chiave di firma e le scelte che spettano all'autore (segnate con ☐
    `android/progetto/gradle.properties`; `repository` in `Cargo.toml`.
 3. ☑ Repository pubblico `Schedario` (https://github.com/Allosso/Schedario),
    **senza** README, licenza o .gitignore (ci sono già).
-4. ☐ Invio dei file. Git è installato; il repository locale esiste, con nome e
-   email privata di GitHub già impostati solo per questo progetto
-   (`Allosso`, `360863769+Allosso@users.noreply.github.com`): l'email
-   personale non finisce nella cronologia. Dalla cartella `Note`:
-
-   ```powershell
-   git remote add origin https://github.com/Allosso/Schedario.git
-   git push -u origin main
-   ```
-
-   Al primo invio Git apre il browser per l'accesso a GitHub.
-   Prima del primo invio, `git status` deve elencare solo sorgenti, documenti,
-   `assets/` e gli script: nessun `.jks`, `firma.properties`, `target/` o `dist/`.
+4. ☑ Invio dei file: Git installato, nome e email privata di GitHub impostati
+   solo per questo progetto (`Allosso`, `360863769+Allosso@users.noreply.github.com`),
+   così l'email personale non finisce nella cronologia.
 5. ☐ Su GitHub: descrizione breve del repository e argomenti (per esempio
    `notes`, `rust`, `egui`, `android`, `local-first`).
-6. ☐ Prima versione: etichetta `v1.0.0` (uguale alla versione in `Cargo.toml`)
+6. ☑ Versioni pubblicate: 1.0.0 (25/11/2026) e 1.0.1 (02/12/2026).
+7. ☑ Chiave di firma Android creata il 01/12/2026 (vedi `android/LEGGIMI.md`).
+   ☐ Copia di sicurezza della chiave e della password, in posti diversi.
+
+### Pubblicare una nuova versione
+
+1. Alzare la versione in `Cargo.toml` e in `android/Cargo.toml` (per esempio
+   1.0.2) e scriverne le novità in `NOVITA.md`, in una sezione `## 1.0.2`.
+   Fare il commit.
+2. Un solo comando, dalla cartella `Note`:
 
    ```powershell
-   git tag v1.0.0
-   git push origin v1.0.0
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\script\pubblica.ps1
    ```
 
-   poi, nella bozza creata da `rilascio.yml`, aggiungere l'APK firmato
-   (`android\compila.ps1 -Pubblicazione`, serve la chiave) e pubblicare.
-7. ☐ Chiave di firma Android: crearla, conservarne una copia di sicurezza,
-   scrivere `%USERPROFILE%\.schedario\firma.properties` (vedi
-   `android/LEGGIMI.md`). Mai nel repository.
+   Controlla versione, novità e che tutto sia inviato; crea e invia
+   l'etichetta `v1.0.2` (GitHub compila Windows, Linux e macOS); compila e
+   firma l'APK, chiedendo la **password della chiave**; crea o aggiorna la
+   Release con la descrizione (le novità di `NOVITA.md` nel modello
+   `.github/modello-release.md`, composte da `script/note-release.ps1`) e le
+   allega l'APK; aspetta GitHub e **pubblica** se ci sono tutti i file. Se ne
+   manca qualcuno (per esempio GitHub non aveva macchine macOS libere) lascia
+   la bozza e dice come completarla. Con `-Bozza` non pubblica.
+3. La prima volta `gh` va collegato all'account: `gh auth login` (si apre il
+   browser).
 
 Note per chi scarica:
 - Windows mostra "Windows ha protetto il PC" per i programmi non firmati con un

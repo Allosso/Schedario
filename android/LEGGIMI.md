@@ -61,7 +61,10 @@ Android cancella questa cartella disinstallando l'app, per questo:
 ## Compilare
 
 Servono gli strumenti già installati su questo PC: Java 21
-(`%LOCALAPPDATA%\Programs\jdk-21`), Android SDK (`%LOCALAPPDATA%\Android\Sdk`,
+(`%LOCALAPPDATA%\Programs\jdk-21`), Android SDK (`%USERPROFILE%\Android\Sdk`;
+fino al 02/12/2026 era in `%LOCALAPPDATA%\Android\Sdk`, ma installato dal
+terminale dell'app di Claude, che è un pacchetto MSIX, finiva nella cartella
+privata dell'app e il resto di Windows non lo vedeva;
 piattaforme 35 e 36, build-tools 36.1.0), NDK 28.2, Rust con il target
 `aarch64-linux-android`, Gradle 8.14.3 (`%LOCALAPPDATA%\Programs\gradle-8.14.3`).
 

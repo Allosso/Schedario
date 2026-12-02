@@ -18,7 +18,12 @@ $ErrorActionPreference = 'Continue'
 # dell'app di Claude) la variabile LOCALAPPDATA non c'e'.
 $locale = [Environment]::GetFolderPath('LocalApplicationData')
 $env:JAVA_HOME = "$locale\Programs\jdk-21"
-$env:ANDROID_HOME = "$locale\Android\Sdk"
+# SDK e NDK in %USERPROFILE%\Android\Sdk, cartella vera. Non in AppData:
+# installato dal terminale dell'app di Claude (pacchetto MSIX) finiva nella
+# cartella privata dell'app, che il resto di Windows (anche la scheda
+# Terminale) non vede. La vecchia posizione resta come riserva.
+$profilo = [Environment]::GetFolderPath('UserProfile')
+$env:ANDROID_HOME = if (Test-Path "$profilo\Android\Sdk\ndk\28.2.13676358") { "$profilo\Android\Sdk" } else { "$locale\Android\Sdk" }
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 $ndk = "$env:ANDROID_HOME\ndk\28.2.13676358"
 $env:ANDROID_NDK_ROOT = $ndk

@@ -113,6 +113,9 @@ jobs:
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
+      # Serve NOVITA.md e lo script che compone la descrizione.
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: file
@@ -154,12 +157,17 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" file/* --repo "$GITHUB_REPOSITORY" --clobber
             exit 0
           fi
-          note="Bozza creata automaticamente: controllare i file e scrivere le novita' prima di pubblicare. Le versioni per Linux e macOS non sono state provate."
+          # La descrizione: le novita' di NOVITA.md nel modello (stesso script
+          # di script\pubblica.ps1). Senza la sezione della versione, una nota
+          # provvisoria.
+          if ! pwsh -NoProfile -File script/note-release.ps1 -Versione "$GITHUB_REF_NAME" -Uscita note.md; then
+            echo "Bozza creata automaticamente: NOVITA.md non ha la sezione di questa versione, scrivere le novita' prima di pubblicare." > note.md
+          fi
           if [ -n "$MANCANO" ]; then
-            note="$note MANCANO ANCORA: $MANCANO (compilazione non riuscita o annullata; per aggiungerli: Actions, questa esecuzione, Re-run failed jobs)."
+            printf '\n\n> MANCANO ANCORA: %s (compilazione non riuscita o annullata; per aggiungerli: Actions, questa esecuzione, Re-run failed jobs).\n' "$MANCANO" >> note.md
           fi
           gh release create "$GITHUB_REF_NAME" file/* \
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --title "Schedario $GITHUB_REF_NAME" \
-            --notes "$note"
+            --notes-file note.md
