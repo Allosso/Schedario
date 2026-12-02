@@ -23,7 +23,11 @@ account, la chiave di firma e le scelte che spettano all'autore (segnate con ☐
   - `rilascio.yml`: con un'etichetta `v1.0.0` compila i tre programmi e crea
     una Release in **bozza** con i file allegati (zip per Windows e macOS,
     tar.gz per Linux, ciascuno con licenze). La bozza si controlla e si
-    pubblica a mano.
+    pubblica a mano. Se una compilazione non riesce (succede con macOS quando
+    GitHub non ha macchine libere) la bozza si crea lo stesso e la sua
+    descrizione dice cosa manca; per aggiungerlo: pagina Actions, l'esecuzione
+    "Rilascio", **Re-run failed jobs**: i file arrivano nella stessa Release,
+    anche se già pubblicata.
   - Usano solo strumenti di GitHub (`actions/checkout`, `upload-artifact`,
     `download-artifact`, licenza MIT) e `gh`. Non sono ancora state eseguite:
     partono la prima volta dopo l'invio a GitHub.

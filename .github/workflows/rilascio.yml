@@ -7,6 +7,12 @@
 # di firma, che non deve mai stare su GitHub).
 #
 # L'etichetta deve corrispondere alla versione in Cargo.toml (v1.0.0 = 1.0.0).
+#
+# Se una compilazione non riesce (per esempio GitHub non ha macchine macOS
+# libere e la annulla), la bozza si crea lo stesso con i file pronti, e la
+# descrizione dice cosa manca. Per aggiungerlo dopo: pagina Actions, questa
+# esecuzione, "Re-run failed jobs": si rifa' solo cio' che manca e i file
+# nuovi vengono aggiunti alla stessa Release (anche se e' gia' pubblicata).
 name: Rilascio
 
 on:
@@ -20,6 +26,8 @@ jobs:
   compila:
     name: Compila (${{ matrix.nome }})
     strategy:
+      # Un sistema che non riesce non ferma gli altri.
+      fail-fast: false
       matrix:
         include:
           - sistema: windows-latest
@@ -99,6 +107,10 @@ jobs:
   bozza:
     name: Bozza della Release
     needs: compila
+    # Anche se una compilazione non e' riuscita o e' stata annullata: si
+    # pubblica cio' che c'e' (il passo "Quali file ci sono" si ferma se non
+    # c'e' nulla).
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -106,18 +118,48 @@ jobs:
           path: file
           merge-multiple: true
 
+      - name: Quali file ci sono
+        id: file
+        shell: bash
+        run: |
+          ls -l file || true
+          if ! ls file/Schedario-* > /dev/null 2>&1; then
+            echo "Nessuna compilazione riuscita: niente da pubblicare."
+            exit 1
+          fi
+          mancano=""
+          for nome in windows-x64 linux-x64 macos-arm64; do
+            if ! ls file/Schedario-*-"$nome".* > /dev/null 2>&1; then
+              mancano="$mancano $nome"
+            fi
+          done
+          echo "mancano=${mancano# }" >> "$GITHUB_OUTPUT"
+          echo "Mancano: ${mancano:-niente}"
+
       # Codici di controllo: chi scarica puo' verificare che il file sia
       # proprio questo (Windows: Get-FileHash <file>; Linux/macOS: sha256sum -c).
       - name: Codici SHA-256
         working-directory: file
         run: sha256sum Schedario-* > SHA256SUMS.txt && cat SHA256SUMS.txt
 
-      - name: Crea la bozza con i file allegati
+      # La prima volta crea la bozza; se la Release c'e' gia' (rilanciando i
+      # passi non riusciti) aggiunge o sostituisce i file, senza toccare la
+      # descrizione scritta a mano.
+      - name: Crea la bozza o aggiunge i file
         env:
           GH_TOKEN: ${{ github.token }}
+          MANCANO: ${{ steps.file.outputs.mancano }}
         run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" file/* --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
+          note="Bozza creata automaticamente: controllare i file e scrivere le novita' prima di pubblicare. Le versioni per Linux e macOS non sono state provate."
+          if [ -n "$MANCANO" ]; then
+            note="$note MANCANO ANCORA: $MANCANO (compilazione non riuscita o annullata; per aggiungerli: Actions, questa esecuzione, Re-run failed jobs)."
+          fi
           gh release create "$GITHUB_REF_NAME" file/* \
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --title "Schedario $GITHUB_REF_NAME" \
-            --notes "Bozza creata automaticamente: controllare i file e scrivere le novita' prima di pubblicare. Le versioni per Linux e macOS non sono state provate."
+            --notes "$note"
